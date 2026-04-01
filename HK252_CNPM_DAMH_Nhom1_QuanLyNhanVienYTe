@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Quản lý Nhân viên Y tế</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+</head>
+<body class="bg-gray-50 font-sans max-w-[430px] mx-auto min-h-screen">
+
+  <div class="bg-blue-600 text-white p-5 text-center font-bold text-xl">Quản lý Nhân viên Y tế</div>
+
+  <!-- Tìm kiếm -->
+  <div class="p-4">
+    <div class="flex gap-2">
+      <input id="searchInput" type="text" placeholder="Tìm theo tên hoặc chức vụ..." 
+             class="flex-1 bg-white border border-gray-300 rounded-3xl px-5 py-3 outline-none text-sm">
+      <button onclick="searchStaff()" class="bg-blue-600 text-white px-6 rounded-3xl">
+        <i class="fas fa-search"></i>
+      </button>
+    </div>
+  </div>
+
+  <!-- Nút thêm nhân viên -->
+  <div class="px-4">
+    <button onclick="showAddForm()" 
+            class="w-full bg-green-600 hover:bg-green-700 text-white py-3 rounded-3xl font-medium flex items-center justify-center gap-2">
+      <i class="fas fa-plus"></i> Thêm nhân viên mới
+    </button>
+  </div>
+
+  <!-- Danh sách nhân viên -->
+  <div class="px-4 mt-4" id="staffList">
+    <!-- JavaScript sẽ render danh sách vào đây -->
+  </div>
+
+  <!-- Form thêm / sửa nhân viên -->
+  <div id="staffForm" class="hidden fixed inset-0 bg-black/50 flex items-center justify-center">
+    <div class="bg-white w-[400px] rounded-3xl p-6">
+      <h2 id="formTitle" class="text-xl font-bold mb-4">Thêm nhân viên mới</h2>
+      
+      <input id="staffId" type="text" placeholder="Mã nhân viên" class="w-full p-3 border rounded-2xl mb-3">
+      <input id="staffName" type="text" placeholder="Họ và tên" class="w-full p-3 border rounded-2xl mb-3">
+      <select id="staffRole" class="w-full p-3 border rounded-2xl mb-3">
+        <option value="">Chọn chức vụ</option>
+        <option value="Bác sĩ">Bác sĩ</option>
+        <option value="Y tá">Y tá</option>
+        <option value="Điều dưỡng">Điều dưỡng</option>
+        <option value="Lễ tân">Lễ tân</option>
+        <option value="Quản lý">Quản lý</option>
+      </select>
+      <input id="staffDepartment" type="text" placeholder="Chuyên khoa (nếu có)" class="w-full p-3 border rounded-2xl mb-3">
+      <input id="staffPhone" type="text" placeholder="Số điện thoại" class="w-full p-3 border rounded-2xl mb-3">
+      <input id="staffEmail" type="email" placeholder="Email" class="w-full p-3 border rounded-2xl mb-6">
+
+      <div class="flex gap-3">
+        <button onclick="hideForm()" class="flex-1 border border-gray-300 py-3 rounded-3xl">Hủy</button>
+        <button onclick="saveStaff()" class="flex-1 bg-blue-600 text-white py-3 rounded-3xl">Lưu</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let staffData = JSON.parse(localStorage.getItem('staffData')) || [
+      { id: "NV001", name: "BS. Trần Văn Minh", role: "Bác sĩ", department: "Nội khoa", phone: "0987654321", email: "minh.tran@hospital.vn" },
+      { id: "NV002", name: "Y tá Nguyễn Thị Lan", role: "Y tá", department: "", phone: "0978123456", email: "lan.nguyen@hospital.vn" },
+      { id: "NV003", name: "Lễ tân Phạm Thị Hoa", role: "Lễ tân", department: "", phone: "0901234567", email: "hoa.pham@hospital.vn" }
+    ];
+
+    function renderStaff() {
+      const container = document.getElementById('staffList');
+      container.innerHTML = '';
+
+      staffData.forEach((staff, index) => {
+        container.innerHTML += `
+          <div class="bg-white rounded-3xl shadow-sm p-4 mb-4 flex justify-between items-center">
+            <div>
+              <p class="font-semibold">${staff.name}</p>
+              <p class="text-sm text-gray-500">${staff.role} ${staff.department ? '- ' + staff.department : ''}</p>
+              <p class="text-xs text-gray-400">${staff.phone} • ${staff.email}</p>
+            </div>
+            <div class="flex gap-2">
+              <button onclick="editStaff(${index})" class="text-blue-600 px-3 py-1 text-sm">Sửa</button>
+              <button onclick="deleteStaff(${index})" class="text-red-500 px-3 py-1 text-sm">Xóa</button>
+            </div>
+          </div>
+        `;
+      });
+    }
+
+    function showAddForm() {
+      document.getElementById('formTitle').textContent = "Thêm nhân viên mới";
+      document.getElementById('staffId').value = '';
+      document.getElementById('staffName').value = '';
+      document.getElementById('staffRole').value = '';
+      document.getElementById('staffDepartment').value = '';
+      document.getElementById('staffPhone').value = '';
+      document.getElementById('staffEmail').value = '';
+      document.getElementById('staffForm').classList.remove('hidden');
+    }
+
+    function hideForm() {
+      document.getElementById('staffForm').classList.add('hidden');
+    }
+
+    function saveStaff() {
+      const id = document.getElementById('staffId').value || "NV" + Date.now().toString().slice(-4);
+      const name = document.getElementById('staffName').value;
+      const role = document.getElementById('staffRole').value;
+      const department = document.getElementById('staffDepartment').value;
+      const phone = document.getElementById('staffPhone').value;
+      const email = document.getElementById('staffEmail').value;
+
+      staffData.push({ id, name, role, department, phone, email });
+      localStorage.setItem('staffData', JSON.stringify(staffData));
+      hideForm();
+      renderStaff();
+    }
+
+    function editStaff(index) {
+      const staff = staffData[index];
+      document.getElementById('formTitle').textContent = "Sửa thông tin nhân viên";
+      document.getElementById('staffId').value = staff.id;
+      document.getElementById('staffName').value = staff.name;
+      document.getElementById('staffRole').value = staff.role;
+      document.getElementById('staffDepartment').value = staff.department;
+      document.getElementById('staffPhone').value = staff.phone;
+      document.getElementById('staffEmail').value = staff.email;
+      document.getElementById('staffForm').classList.remove('hidden');
+      
+      // Xóa nhân viên cũ trước khi lưu lại
+      staffData.splice(index, 1);
+    }
+
+    function deleteStaff(index) {
+      if (confirm("Bạn có chắc muốn xóa nhân viên này?")) {
+        staffData.splice(index, 1);
+        localStorage.setItem('staffData', JSON.stringify(staffData));
+        renderStaff();
+      }
+    }
+
+    function searchStaff() {
+      const keyword = document.getElementById('searchInput').value.toLowerCase();
+      const filtered = staffData.filter(staff => 
+        staff.name.toLowerCase().includes(keyword) || 
+        staff.role.toLowerCase().includes(keyword)
+      );
+      
+      const container = document.getElementById('staffList');
+      container.innerHTML = '';
+      
+      if (filtered.length === 0) {
+        container.innerHTML = `<p class="text-center text-gray-500 py-8">Không tìm thấy nhân viên nào</p>`;
+        return;
+      }
+
+      filtered.forEach((staff, index) => {
+        // Render tương tự hàm renderStaff
+        container.innerHTML += `
+          <div class="bg-white rounded-3xl shadow-sm p-4 mb-4 flex justify-between items-center">
+            <div>
+              <p class="font-semibold">${staff.name}</p>
+              <p class="text-sm text-gray-500">${staff.role} ${staff.department ? '- ' + staff.department : ''}</p>
+            </div>
+            <div class="flex gap-2">
+              <button onclick="editStaffFromSearch(${index})" class="text-blue-600 px-3 py-1 text-sm">Sửa</button>
+            </div>
+          </div>
+        `;
+      });
+    }
+
+    function editStaffFromSearch(index) {
+      // Tìm index gốc trong staffData
+      const originalIndex = staffData.findIndex(s => s.id === staffData[index].id);
+      if (originalIndex !== -1) editStaff(originalIndex);
+    }
+
+    // Load dữ liệu khi mở trang
+    window.onload = renderStaff;
+  </script>
+</body>
+</html>
