@@ -3,183 +3,575 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Quản lý Nhân viên Y tế</title>
+  <title>Hệ thống Quản lý Phòng Khám</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+  <style>
+    /* Ẩn sidebar và các thành phần không cần thiết khi bấm In Hóa Đơn */
+    @media print {
+      body * { visibility: hidden; }
+      #printArea, #printArea * { visibility: visible; }
+      #printArea { position: absolute; left: 0; top: 0; width: 100%; padding: 20px; }
+      .no-print { display: none !important; }
+    }
+  </style>
 </head>
-<body class="bg-gray-50 font-sans max-w-[430px] mx-auto min-h-screen">
+<body class="bg-gray-100 font-sans h-screen flex overflow-hidden">
 
-  <div class="bg-blue-600 text-white p-5 text-center font-bold text-xl">Quản lý Nhân viên Y tế</div>
-
-  <!-- Tìm kiếm -->
-  <div class="p-4">
-    <div class="flex gap-2">
-      <input id="searchInput" type="text" placeholder="Tìm theo tên hoặc chức vụ..." 
-             class="flex-1 bg-white border border-gray-300 rounded-3xl px-5 py-3 outline-none text-sm">
-      <button onclick="searchStaff()" class="bg-blue-600 text-white px-6 rounded-3xl">
-        <i class="fas fa-search"></i>
-      </button>
+  <aside class="w-64 bg-blue-800 text-white flex flex-col z-20 shadow-lg no-print">
+    <div class="p-6 text-2xl font-bold border-b border-blue-700 flex items-center gap-3">
+      <i class="fas fa-hospital-user"></i> Clinic Care
     </div>
-  </div>
+    
+    <nav class="flex-1 p-4 space-y-2">
+      <button onclick="switchTab('staff')" id="tab-staff" class="w-full text-left p-3 rounded-lg bg-blue-600 font-bold transition flex items-center gap-3">
+        <i class="fas fa-user-md w-5"></i> Nhân sự
+      </button>
+      <button onclick="switchTab('shifts')" id="tab-shifts" class="w-full text-left p-3 rounded-lg hover:bg-blue-700 text-gray-200 transition flex items-center gap-3">
+        <i class="fas fa-calendar-alt w-5"></i> Lịch trực
+      </button>
+      <button onclick="switchTab('fees')" id="tab-fees" class="w-full text-left p-3 rounded-lg hover:bg-blue-700 text-gray-200 transition flex items-center gap-3">
+        <i class="fas fa-file-invoice-dollar w-5"></i> Viện phí
+      </button>
+    </nav>
 
-  <!-- Nút thêm nhân viên -->
-  <div class="px-4">
-    <button onclick="showAddForm()" 
-            class="w-full bg-green-600 hover:bg-green-700 text-white py-3 rounded-3xl font-medium flex items-center justify-center gap-2">
-      <i class="fas fa-plus"></i> Thêm nhân viên mới
-    </button>
-  </div>
+    <div class="p-4 border-t border-blue-700 text-sm flex items-center gap-3 mt-auto bg-blue-900/50 hover:bg-blue-900 cursor-pointer transition">
+      <img src="https://ui-avatars.com/api/?name=Admin&background=fff&color=1e40af" class="w-10 h-10 rounded-full border-2 border-white">
+      <div>
+        <p class="font-bold">Quản trị viên</p>
+        <p class="text-blue-300 text-xs"><span class="w-2 h-2 rounded-full bg-green-400 inline-block mr-1"></span>Đang hoạt động</p>
+      </div>
+    </div>
+  </aside>
 
-  <!-- Danh sách nhân viên -->
-  <div class="px-4 mt-4" id="staffList">
-    <!-- JavaScript sẽ render danh sách vào đây -->
-  </div>
+  <main class="flex-1 flex flex-col h-full overflow-hidden no-print">
+    <header class="bg-white shadow-sm p-4 flex justify-between items-center z-10">
+      <h1 id="pageTitle" class="text-xl font-bold text-gray-800">Quản lý Nhân viên Y tế</h1>
+      <div class="text-sm text-gray-500"><i class="fas fa-clock"></i> Cập nhật: <span id="currentTime"></span></div>
+    </header>
 
-  <!-- Form thêm / sửa nhân viên -->
-  <div id="staffForm" class="hidden fixed inset-0 bg-black/50 flex items-center justify-center">
-    <div class="bg-white w-[400px] rounded-3xl p-6">
-      <h2 id="formTitle" class="text-xl font-bold mb-4">Thêm nhân viên mới</h2>
+    <div class="p-6 flex-1 overflow-y-auto">
       
-      <input id="staffId" type="text" placeholder="Mã nhân viên" class="w-full p-3 border rounded-2xl mb-3">
-      <input id="staffName" type="text" placeholder="Họ và tên" class="w-full p-3 border rounded-2xl mb-3">
-      <select id="staffRole" class="w-full p-3 border rounded-2xl mb-3">
-        <option value="">Chọn chức vụ</option>
-        <option value="Bác sĩ">Bác sĩ</option>
-        <option value="Y tá">Y tá</option>
-        <option value="Điều dưỡng">Điều dưỡng</option>
-        <option value="Lễ tân">Lễ tân</option>
-        <option value="Quản lý">Quản lý</option>
-      </select>
-      <input id="staffDepartment" type="text" placeholder="Chuyên khoa (nếu có)" class="w-full p-3 border rounded-2xl mb-3">
-      <input id="staffPhone" type="text" placeholder="Số điện thoại" class="w-full p-3 border rounded-2xl mb-3">
-      <input id="staffEmail" type="email" placeholder="Email" class="w-full p-3 border rounded-2xl mb-6">
+      <div id="view-staff" class="block">
+        <div class="flex justify-between items-center mb-6 bg-white p-4 rounded-xl shadow-sm">
+          <div class="flex gap-4 w-1/2">
+            <input id="searchInput" onkeyup="searchStaff()" type="text" placeholder="Tìm tên bác sĩ, y tá..." class="w-full bg-gray-50 border rounded-lg px-4 py-2 outline-none focus:border-blue-500">
+          </div>
+          <button onclick="showModal('staffForm')" class="bg-green-600 hover:bg-green-700 text-white px-6 py-2 rounded-lg flex items-center gap-2 shadow-sm">
+            <i class="fas fa-plus"></i> Thêm nhân sự
+          </button>
+        </div>
 
-      <div class="flex gap-3">
-        <button onclick="hideForm()" class="flex-1 border border-gray-300 py-3 rounded-3xl">Hủy</button>
-        <button onclick="saveStaff()" class="flex-1 bg-blue-600 text-white py-3 rounded-3xl">Lưu</button>
+        <div class="bg-white rounded-xl shadow-sm border overflow-hidden">
+          <table class="w-full text-left">
+            <thead class="bg-gray-50 text-gray-600 text-sm border-b">
+              <tr>
+                <th class="py-3 px-6">Họ và tên</th>
+                <th class="py-3 px-6">Chuyên môn</th>
+                <th class="py-3 px-6 text-center">Ca khám (Hôm nay)</th>
+                <th class="py-3 px-6 text-center">Thao tác</th>
+              </tr>
+            </thead>
+            <tbody id="staffTableBody" class="divide-y"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div id="view-shifts" class="hidden">
+        <div class="bg-white p-6 rounded-xl shadow-sm border">
+          <div class="flex justify-between items-center mb-4">
+            <h2 class="text-lg font-bold text-gray-800">Lịch trực tuần này</h2>
+            <p class="text-sm text-gray-500 italic"><i class="fas fa-mouse-pointer"></i> Click vào từng ô để xếp/đổi ca làm việc</p>
+          </div>
+          <table class="w-full text-center border-collapse border text-sm">
+            <thead class="bg-blue-50 text-blue-800">
+              <tr>
+                <th class="border p-3">Nhân sự</th>
+                <th class="border p-3">Thứ 2</th>
+                <th class="border p-3">Thứ 3</th>
+                <th class="border p-3">Thứ 4</th>
+                <th class="border p-3">Thứ 5</th>
+                <th class="border p-3">Thứ 6</th>
+              </tr>
+            </thead>
+            <tbody id="shiftsTableBody">
+              </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div id="view-fees" class="hidden">
+        <div class="flex gap-4 mb-6">
+          <div class="bg-white p-4 rounded-xl shadow-sm border flex-1 border-l-4 border-l-red-500">
+            <p class="text-gray-500 text-sm">Chờ thanh toán (Số lượng)</p>
+            <p id="pendingCount" class="text-2xl font-bold text-red-600">0</p>
+          </div>
+          <div class="bg-white p-4 rounded-xl shadow-sm border flex-1 border-l-4 border-l-green-500">
+            <p class="text-gray-500 text-sm">Doanh thu hôm nay</p>
+            <p id="totalRevenue" class="text-2xl font-bold text-green-600">0đ</p>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-xl shadow-sm border overflow-hidden">
+          <table class="w-full text-left">
+            <thead class="bg-gray-50 text-gray-600 text-sm border-b">
+              <tr>
+                <th class="py-3 px-6">Bệnh nhân</th>
+                <th class="py-3 px-6">Dịch vụ/Thuốc</th>
+                <th class="py-3 px-6">Tổng tiền</th>
+                <th class="py-3 px-6 text-center">Trạng thái</th>
+                <th class="py-3 px-6 text-center">Thao tác</th>
+              </tr>
+            </thead>
+            <tbody id="feesTableBody" class="divide-y text-sm">
+              </tbody>
+          </table>
+        </div>
+      </div>
+
+    </div>
+  </main>
+
+  <div id="scheduleModal" class="hidden fixed inset-0 bg-gray-900/60 z-50 flex items-center justify-center no-print">
+    <div class="bg-white w-[800px] rounded-2xl shadow-xl p-8">
+      <div class="flex justify-between items-center mb-6">
+        <h2 class="text-2xl font-bold">Danh sách khám: <span id="scheduleDoctorName" class="text-blue-600"></span></h2>
+        <button onclick="hideModal('scheduleModal')" class="text-gray-400 hover:text-red-500"><i class="fas fa-times text-xl"></i></button>
+      </div>
+      <div class="border rounded-lg max-h-[400px] overflow-y-auto">
+        <table class="w-full text-left text-sm">
+          <thead class="bg-gray-50 text-gray-600 uppercase border-b sticky top-0">
+            <tr>
+              <th class="py-3 px-4">Giờ</th>
+              <th class="py-3 px-4">Bệnh nhân</th>
+              <th class="py-3 px-4">Triệu chứng/Bệnh án</th>
+              <th class="py-3 px-4">Trạng thái</th>
+            </tr>
+          </thead>
+          <tbody id="scheduleTableBody" class="divide-y"></tbody>
+        </table>
       </div>
     </div>
   </div>
 
+  <div id="staffForm" class="hidden fixed inset-0 bg-gray-900/60 z-50 flex items-center justify-center no-print">
+    <div class="bg-white w-[500px] rounded-2xl p-6 shadow-xl">
+      <h2 id="staffFormTitle" class="text-xl font-bold mb-4">Thông tin nhân sự</h2>
+      
+      <label class="block text-sm text-gray-600 mb-1">Họ và tên *</label>
+      <input id="staffName" type="text" placeholder="VD: BS. Trần Văn A" class="w-full p-2 border rounded-lg mb-3 outline-none focus:border-blue-500">
+      
+      <label class="block text-sm text-gray-600 mb-1">Chức vụ *</label>
+      <select id="staffRole" class="w-full p-2 border rounded-lg mb-3 outline-none focus:border-blue-500">
+        <option value="Bác sĩ">Bác sĩ</option>
+        <option value="Y tá">Y tá</option>
+        <option value="Kỹ thuật viên">Kỹ thuật viên</option>
+      </select>
+      
+      <label class="block text-sm text-gray-600 mb-1">Chuyên khoa / Bộ phận</label>
+      <input id="staffDepartment" type="text" placeholder="VD: Khoa Nội, Phòng Xét nghiệm..." class="w-full p-2 border rounded-lg mb-6 outline-none focus:border-blue-500">
+      
+      <div class="flex justify-end gap-2 border-t pt-4">
+        <button onclick="hideModal('staffForm')" class="px-5 py-2 bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200">Hủy</button>
+        <button onclick="saveStaff()" class="px-5 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 shadow"><i class="fas fa-save mr-1"></i> Lưu thông tin</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="editShiftModal" class="hidden fixed inset-0 bg-gray-900/60 z-50 flex items-center justify-center no-print">
+    <div class="bg-white w-[400px] rounded-2xl p-6 shadow-xl">
+      <h2 class="text-xl font-bold mb-4">Cập nhật ca trực</h2>
+      <p class="text-sm text-gray-500 mb-4 bg-gray-50 p-2 rounded border" id="shiftInfoText"></p>
+      <select id="shiftSelect" class="w-full p-2 border rounded-lg mb-6 outline-none focus:border-blue-500">
+        <option value="Ca Sáng">Ca Sáng (07:00 - 11:30)</option>
+        <option value="Ca Chiều">Ca Chiều (13:30 - 17:00)</option>
+        <option value="Trực Đêm">Trực Đêm (17:00 - 07:00)</option>
+        <option value="Nghỉ">Nghỉ</option>
+      </select>
+      <div class="flex justify-end gap-2">
+        <button onclick="hideModal('editShiftModal')" class="px-4 py-2 bg-gray-200 rounded-lg hover:bg-gray-300">Hủy</button>
+        <button onclick="saveShift()" class="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700">Lưu ca</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="printArea" class="hidden bg-white">
+    <div class="text-center mb-8">
+      <h1 class="text-3xl font-bold uppercase text-gray-800">Phòng Khám Clinic Care</h1>
+      <p class="text-gray-600">Số 1, Đường Võ Văn Ngân, TP.HCM | ĐT: 1900 1234</p>
+      <h2 class="text-xl font-bold mt-6 uppercase border-b-2 border-dashed pb-2 border-gray-300">Biên Lai Thu Tiền Viện Phí</h2>
+    </div>
+    <div class="mb-6 flex justify-between">
+      <div>
+        <p><strong>Bệnh nhân:</strong> <span id="printPatient" class="text-lg uppercase"></span></p>
+        <p><strong>Ngày in:</strong> <span id="printDate"></span></p>
+      </div>
+      <div class="text-right">
+        <p><strong>Mã HĐ:</strong> <span class="text-gray-500">INV-2026-001</span></p>
+      </div>
+    </div>
+    <table class="w-full text-left border-collapse border mb-4">
+      <tr class="bg-gray-100"><th class="border p-3">Chi tiết Dịch vụ / Đơn thuốc</th><th class="border p-3 text-right">Thành tiền</th></tr>
+      <tr><td class="border p-3" id="printDetails"></td><td class="border p-3 text-right font-bold text-lg" id="printTotal"></td></tr>
+    </table>
+    <div class="text-right mt-10">
+      <p class="italic mb-16">Người thu tiền (Ký & ghi rõ họ tên)</p>
+      <p><strong>Lễ Tân Phòng Khám</strong></p>
+    </div>
+  </div>
+
   <script>
-    let staffData = JSON.parse(localStorage.getItem('staffData')) || [
-      { id: "NV001", name: "BS. Trần Văn Minh", role: "Bác sĩ", department: "Nội khoa", phone: "0987654321", email: "minh.tran@hospital.vn" },
-      { id: "NV002", name: "Y tá Nguyễn Thị Lan", role: "Y tá", department: "", phone: "0978123456", email: "lan.nguyen@hospital.vn" },
-      { id: "NV003", name: "Lễ tân Phạm Thị Hoa", role: "Lễ tân", department: "", phone: "0901234567", email: "hoa.pham@hospital.vn" }
+    // --- KHỞI TẠO DỮ LIỆU ---
+    document.getElementById('currentTime').textContent = new Date().toLocaleTimeString('vi-VN');
+
+    // 1. Dữ liệu: 3 Bác sĩ
+    let staffData = [
+      { id: "NV001", name: "BS. Trần Văn Minh", role: "Bác sĩ", department: "Nội khoa" },
+      { id: "NV002", name: "BS. Nguyễn Thị Hồng", role: "Bác sĩ", department: "Răng Hàm Mặt" },
+      { id: "NV003", name: "Y tá Lê Minh Quân", role: "Y tá", department: "Phòng Cấp cứu" },
     ];
 
-    function renderStaff() {
-      const container = document.getElementById('staffList');
-      container.innerHTML = '';
+    // 2. Dữ liệu: Mỗi bác sĩ đều có đúng 3 bệnh nhân
+    let appointmentsData = {
+      "NV001": [
+        { id: "A1", time: "08:00", patient: "Nguyễn Văn A", symptom: "Viêm họng cấp", status: "Đang khám" },
+        { id: "A2", time: "09:30", patient: "Trần Thị B", symptom: "Đau dạ dày", status: "Chờ khám" },
+        { id: "A3", time: "10:45", patient: "Lê Thị C", symptom: "Tái khám huyết áp", status: "Chờ khám" }
+      ],
+      "NV002": [
+        { id: "B1", time: "08:30", patient: "Phạm Hoàng D", symptom: "Nhổ răng khôn", status: "Hoàn thành" },
+        { id: "B2", time: "10:00", patient: "Vũ Văn E", symptom: "Trám răng sâu", status: "Đang khám" },
+        { id: "B3", time: "14:00", patient: "Đinh Thị F", symptom: "Lấy cao răng", status: "Chờ khám" }
+      ],
+      "NV003": [
+        { id: "C1", time: "07:30", patient: "Hoàng Văn G", symptom: "Thay băng vết thương", status: "Hoàn thành" },
+        { id: "C2", time: "09:00", patient: "Ngô Thị H", symptom: "Tiêm phòng", status: "Chờ khám" },
+        { id: "C3", time: "11:00", patient: "Bùi Văn I", symptom: "Đo huyết áp", status: "Chờ khám" }
+      ]
+    };
 
-      staffData.forEach((staff, index) => {
-        container.innerHTML += `
-          <div class="bg-white rounded-3xl shadow-sm p-4 mb-4 flex justify-between items-center">
-            <div>
-              <p class="font-semibold">${staff.name}</p>
-              <p class="text-sm text-gray-500">${staff.role} ${staff.department ? '- ' + staff.department : ''}</p>
-              <p class="text-xs text-gray-400">${staff.phone} • ${staff.email}</p>
-            </div>
-            <div class="flex gap-2">
-              <button onclick="editStaff(${index})" class="text-blue-600 px-3 py-1 text-sm">Sửa</button>
-              <button onclick="deleteStaff(${index})" class="text-red-500 px-3 py-1 text-sm">Xóa</button>
-            </div>
-          </div>
+    // 3. Dữ liệu: Lịch trực cho 3 nhân sự
+    let shiftsData = {
+      "NV001": { mon: "Ca Sáng", tue: "Ca Sáng", wed: "Nghỉ", thu: "Ca Chiều", fri: "Ca Chiều" },
+      "NV002": { mon: "Ca Chiều", tue: "Nghỉ", wed: "Trực Đêm", thu: "Ca Sáng", fri: "Ca Sáng" },
+      "NV003": { mon: "Trực Đêm", tue: "Ca Chiều", wed: "Ca Sáng", thu: "Nghỉ", fri: "Ca Sáng" }
+    };
+
+    // 4. Dữ liệu: Viện phí ban đầu (Chứa các ca đã hoàn thành từ trước)
+    let feesData = [
+      { patient: "Phạm Hoàng D", details: "Nhổ răng khôn + Đơn thuốc", total: "1500000", status: "Đã thanh toán" },
+      { patient: "Hoàng Văn G", details: "Thay băng vết thương", total: "100000", status: "Chờ thanh toán" }
+    ];
+
+    let editingId = null; // Cờ theo dõi thêm hay sửa nhân viên
+
+    // --- HÀM CHUYỂN TAB ---
+    function switchTab(tabId) {
+      ['staff', 'shifts', 'fees'].forEach(id => {
+        document.getElementById('view-' + id).classList.add('hidden');
+        const btn = document.getElementById('tab-' + id);
+        btn.classList.replace('bg-blue-600', 'hover:bg-blue-700');
+        btn.classList.remove('font-bold');
+      });
+      document.getElementById('view-' + tabId).classList.remove('hidden');
+      const activeBtn = document.getElementById('tab-' + tabId);
+      activeBtn.classList.replace('hover:bg-blue-700', 'bg-blue-600');
+      activeBtn.classList.add('font-bold');
+
+      const titles = { 'staff': 'Quản lý Nhân sự', 'shifts': 'Phân công Lịch trực', 'fees': 'Quản lý Viện phí' };
+      document.getElementById('pageTitle').textContent = titles[tabId];
+
+      if(tabId === 'staff') renderStaff();
+      if(tabId === 'shifts') renderShifts();
+      if(tabId === 'fees') renderFees();
+    }
+
+    // --- RENDER & THÊM/SỬA NHÂN SỰ ---
+    function renderStaff(filteredData = staffData) {
+      const tbody = document.getElementById('staffTableBody');
+      tbody.innerHTML = '';
+      
+      if(filteredData.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="4" class="py-6 text-center text-gray-500">Không tìm thấy nhân viên!</td></tr>`;
+        return;
+      }
+
+      filteredData.forEach(staff => {
+        const apptCount = appointmentsData[staff.id] ? appointmentsData[staff.id].length : 0;
+        
+        // Đoạn code HTML này chứa 2 nút: Cây bút (Sửa) và Thùng rác (Xóa)
+        tbody.innerHTML += `
+          <tr class="hover:bg-gray-50 transition">
+            <td class="py-3 px-6 font-bold flex items-center gap-2">
+              <div class="w-8 h-8 rounded-full bg-blue-100 text-blue-600 flex justify-center items-center text-xs">${staff.name.charAt(staff.name.lastIndexOf(' ') + 1) || 'A'}</div>
+              ${staff.name}
+            </td>
+            <td class="py-3 px-6">${staff.role} <span class="text-xs text-gray-500 block">${staff.department}</span></td>
+            <td class="py-3 px-6 text-center">
+              <button onclick="openAppointments('${staff.id}')" class="bg-blue-100 text-blue-700 px-4 py-1.5 rounded-full font-bold hover:bg-blue-200 transition shadow-sm">
+                ${apptCount} bệnh nhân
+              </button>
+            </td>
+            <td class="py-3 px-6 text-center text-gray-400">
+              <button onclick="editStaff('${staff.id}')" class="hover:text-blue-500 mr-3 transition text-lg" title="Sửa"><i class="fas fa-pen"></i></button>
+              <button onclick="deleteStaff('${staff.id}')" class="hover:text-red-500 transition text-lg" title="Xóa"><i class="fas fa-trash"></i></button>
+            </td>
+          </tr>
         `;
       });
-    }
-
-    function showAddForm() {
-      document.getElementById('formTitle').textContent = "Thêm nhân viên mới";
-      document.getElementById('staffId').value = '';
-      document.getElementById('staffName').value = '';
-      document.getElementById('staffRole').value = '';
-      document.getElementById('staffDepartment').value = '';
-      document.getElementById('staffPhone').value = '';
-      document.getElementById('staffEmail').value = '';
-      document.getElementById('staffForm').classList.remove('hidden');
-    }
-
-    function hideForm() {
-      document.getElementById('staffForm').classList.add('hidden');
-    }
-
-    function saveStaff() {
-      const id = document.getElementById('staffId').value || "NV" + Date.now().toString().slice(-4);
-      const name = document.getElementById('staffName').value;
-      const role = document.getElementById('staffRole').value;
-      const department = document.getElementById('staffDepartment').value;
-      const phone = document.getElementById('staffPhone').value;
-      const email = document.getElementById('staffEmail').value;
-
-      staffData.push({ id, name, role, department, phone, email });
-      localStorage.setItem('staffData', JSON.stringify(staffData));
-      hideForm();
-      renderStaff();
-    }
-
-    function editStaff(index) {
-      const staff = staffData[index];
-      document.getElementById('formTitle').textContent = "Sửa thông tin nhân viên";
-      document.getElementById('staffId').value = staff.id;
-      document.getElementById('staffName').value = staff.name;
-      document.getElementById('staffRole').value = staff.role;
-      document.getElementById('staffDepartment').value = staff.department;
-      document.getElementById('staffPhone').value = staff.phone;
-      document.getElementById('staffEmail').value = staff.email;
-      document.getElementById('staffForm').classList.remove('hidden');
-      
-      // Xóa nhân viên cũ trước khi lưu lại
-      staffData.splice(index, 1);
-    }
-
-    function deleteStaff(index) {
-      if (confirm("Bạn có chắc muốn xóa nhân viên này?")) {
-        staffData.splice(index, 1);
-        localStorage.setItem('staffData', JSON.stringify(staffData));
-        renderStaff();
-      }
     }
 
     function searchStaff() {
       const keyword = document.getElementById('searchInput').value.toLowerCase();
-      const filtered = staffData.filter(staff => 
-        staff.name.toLowerCase().includes(keyword) || 
-        staff.role.toLowerCase().includes(keyword)
-      );
-      
-      const container = document.getElementById('staffList');
-      container.innerHTML = '';
-      
-      if (filtered.length === 0) {
-        container.innerHTML = `<p class="text-center text-gray-500 py-8">Không tìm thấy nhân viên nào</p>`;
+      const filtered = staffData.filter(s => s.name.toLowerCase().includes(keyword));
+      renderStaff(filtered);
+    }
+
+    // LƯU NHÂN SỰ VÀ TỰ ĐỘNG KHỞI TẠO LỊCH TRỰC
+    function saveStaff() {
+      const name = document.getElementById('staffName').value.trim();
+      const role = document.getElementById('staffRole').value;
+      const department = document.getElementById('staffDepartment').value.trim();
+
+      if (!name) {
+        alert("Vui lòng nhập Họ và tên nhân sự!");
         return;
       }
 
-      filtered.forEach((staff, index) => {
-        // Render tương tự hàm renderStaff
-        container.innerHTML += `
-          <div class="bg-white rounded-3xl shadow-sm p-4 mb-4 flex justify-between items-center">
-            <div>
-              <p class="font-semibold">${staff.name}</p>
-              <p class="text-sm text-gray-500">${staff.role} ${staff.department ? '- ' + staff.department : ''}</p>
-            </div>
-            <div class="flex gap-2">
-              <button onclick="editStaffFromSearch(${index})" class="text-blue-600 px-3 py-1 text-sm">Sửa</button>
-            </div>
-          </div>
+      if (editingId) {
+        // Cập nhật thông tin khi nhấn nút Sửa
+        const index = staffData.findIndex(s => s.id === editingId);
+        if (index !== -1) {
+          staffData[index].name = name;
+          staffData[index].role = role;
+          staffData[index].department = department;
+        }
+      } else {
+        // Thêm mới
+        const newId = "NV" + Date.now().toString().slice(-4);
+        staffData.push({ id: newId, name, role, department });
+        
+        // Tự động khởi tạo lịch trực rỗng ("Nghỉ")
+        shiftsData[newId] = { mon: "Nghỉ", tue: "Nghỉ", wed: "Nghỉ", thu: "Nghỉ", fri: "Nghỉ" };
+        
+        // Tự động tạo danh sách khám bệnh rỗng
+        appointmentsData[newId] = [];
+        
+        alert(`Thêm thành công! Vui lòng sang tab "Lịch trực" để xếp ca cho ${name}.`);
+      }
+
+      hideModal('staffForm');
+      renderStaff();
+      
+      // Cập nhật ngầm bảng lịch trực nếu người dùng chuyển tab
+      renderShifts(); 
+    }
+
+    // HÀM MỞ FORM SỬA KHI NHẤN CÂY BÚT
+    function editStaff(id) {
+      editingId = id;
+      const staff = staffData.find(s => s.id === id);
+      document.getElementById('staffFormTitle').textContent = "Cập nhật nhân sự";
+      document.getElementById('staffName').value = staff.name;
+      document.getElementById('staffRole').value = staff.role;
+      document.getElementById('staffDepartment').value = staff.department;
+      showModal('staffForm');
+    }
+
+    // HÀM XÓA KHI NHẤN THÙNG RÁC
+    function deleteStaff(id) {
+      if (confirm("Bạn có chắc muốn xóa nhân viên này cùng toàn bộ lịch khám và lịch trực của họ?")) {
+        staffData = staffData.filter(s => s.id !== id);
+        delete shiftsData[id];
+        delete appointmentsData[id];
+        renderStaff();
+        renderShifts();
+      }
+    }
+
+    // --- RENDER & CẬP NHẬT CA KHÁM ---
+    let currentDoctorId = null;
+
+    function openAppointments(doctorId) {
+      currentDoctorId = doctorId;
+      document.getElementById('scheduleDoctorName').textContent = staffData.find(s => s.id === doctorId).name;
+      renderAppointmentsList();
+      showModal('scheduleModal');
+    }
+
+    function renderAppointmentsList() {
+      const tbody = document.getElementById('scheduleTableBody');
+      tbody.innerHTML = '';
+      const appts = appointmentsData[currentDoctorId] || [];
+
+      if(appts.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="4" class="py-4 text-center text-gray-500">Hôm nay không có lịch khám.</td></tr>`;
+        return;
+      }
+
+      appts.forEach((appt, index) => {
+        let bgSelect = "bg-yellow-50 text-yellow-700 border-yellow-200";
+        if(appt.status === 'Đang khám') bgSelect = "bg-blue-50 text-blue-700 border-blue-200";
+        if(appt.status === 'Hoàn thành') bgSelect = "bg-green-50 text-green-700 border-green-200";
+
+        tbody.innerHTML += `
+          <tr class="hover:bg-gray-50">
+            <td class="py-3 px-4 font-bold text-gray-700">${appt.time}</td>
+            <td class="py-3 px-4 font-bold">${appt.patient}</td>
+            <td class="py-3 px-4">${appt.symptom}</td>
+            <td class="py-3 px-4">
+              <select onchange="changeApptStatus(${index}, this.value)" class="border p-1 rounded outline-none font-medium ${bgSelect} w-full cursor-pointer">
+                <option value="Chờ khám" ${appt.status==='Chờ khám'?'selected':''}>Chờ khám</option>
+                <option value="Đang khám" ${appt.status==='Đang khám'?'selected':''}>Đang khám</option>
+                <option value="Hoàn thành" ${appt.status==='Hoàn thành'?'selected':''}>Hoàn thành</option>
+              </select>
+            </td>
+          </tr>
         `;
       });
     }
 
-    function editStaffFromSearch(index) {
-      // Tìm index gốc trong staffData
-      const originalIndex = staffData.findIndex(s => s.id === staffData[index].id);
-      if (originalIndex !== -1) editStaff(originalIndex);
+    function changeApptStatus(apptIndex, newStatus) {
+      appointmentsData[currentDoctorId][apptIndex].status = newStatus;
+      const appt = appointmentsData[currentDoctorId][apptIndex];
+      
+      if (newStatus === 'Hoàn thành') {
+        if(!feesData.find(f => f.patient === appt.patient)) {
+          feesData.unshift({ // Đưa lên đầu danh sách
+            patient: appt.patient,
+            details: appt.symptom + " + Thuốc",
+            total: "Chưa tính", 
+            status: "Chờ thanh toán"
+          });
+          alert(`Đã chuyển ca bệnh nhân ${appt.patient} sang quầy Lễ tân/Viện phí!`);
+        }
+      }
+      renderAppointmentsList();
     }
 
-    // Load dữ liệu khi mở trang
-    window.onload = renderStaff;
+    // --- RENDER LỊCH TRỰC ---
+    let editingShift = { doctorId: null, dayKey: null };
+
+    function renderShifts() {
+      const tbody = document.getElementById('shiftsTableBody');
+      tbody.innerHTML = '';
+      const days = ['mon', 'tue', 'wed', 'thu', 'fri'];
+
+      staffData.forEach(staff => {
+        let rowHtml = `<td class="border p-3 font-bold text-left bg-gray-50">${staff.name}</td>`;
+        
+        days.forEach(day => {
+          let shift = shiftsData[staff.id]?.[day] || "Nghỉ";
+          let colorClass = "text-gray-400 bg-white"; // Nghỉ
+          if(shift === 'Ca Sáng') colorClass = "bg-green-100 text-green-700 font-bold";
+          if(shift === 'Ca Chiều') colorClass = "bg-orange-100 text-orange-700 font-bold";
+          if(shift === 'Trực Đêm') colorClass = "bg-purple-100 text-purple-700 font-bold";
+
+          rowHtml += `<td onclick="openEditShift('${staff.id}', '${day}', '${shift}')" class="border p-3 cursor-pointer hover:opacity-70 transition ${colorClass}">${shift}</td>`;
+        });
+        tbody.innerHTML += `<tr>${rowHtml}</tr>`;
+      });
+    }
+
+    function openEditShift(doctorId, dayKey, currentShift) {
+      editingShift = { doctorId, dayKey };
+      const docName = staffData.find(s => s.id === doctorId).name;
+      const dayNames = { mon: 'Thứ 2', tue: 'Thứ 3', wed: 'Thứ 4', thu: 'Thứ 5', fri: 'Thứ 6' };
+      
+      document.getElementById('shiftInfoText').innerHTML = `Đổi ca cho: <strong>${docName}</strong><br>Ngày áp dụng: <strong>${dayNames[dayKey]}</strong>`;
+      document.getElementById('shiftSelect').value = currentShift;
+      showModal('editShiftModal');
+    }
+
+    function saveShift() {
+      const newShift = document.getElementById('shiftSelect').value;
+      shiftsData[editingShift.doctorId][editingShift.dayKey] = newShift;
+      hideModal('editShiftModal');
+      renderShifts();
+    }
+
+    // --- RENDER VIỆN PHÍ & IN HÓA ĐƠN ---
+    function renderFees() {
+      const tbody = document.getElementById('feesTableBody');
+      tbody.innerHTML = '';
+      
+      let totalRev = 0;
+      let pendingCount = 0;
+
+      feesData.forEach((fee, index) => {
+        const isPaid = fee.status === 'Đã thanh toán';
+        
+        if (isPaid) totalRev += parseInt(fee.total);
+        else pendingCount++;
+
+        const statusHtml = isPaid 
+          ? `<span class="bg-green-100 text-green-700 px-2 py-1 rounded text-xs font-bold border border-green-200">Đã thanh toán</span>`
+          : `<span class="bg-red-100 text-red-700 px-2 py-1 rounded text-xs font-bold border border-red-200 animate-pulse">Chờ thanh toán</span>`;
+        
+        const formatMoney = isPaid ? Number(fee.total).toLocaleString('vi-VN') + 'đ' : '<span class="italic text-gray-400">Chưa tính</span>';
+
+        tbody.innerHTML += `
+          <tr class="hover:bg-gray-50">
+            <td class="py-3 px-6 font-bold">${fee.patient}</td>
+            <td class="py-3 px-6 text-gray-500">${fee.details}</td>
+            <td class="py-3 px-6 font-bold text-red-600">${formatMoney}</td>
+            <td class="py-3 px-6 text-center">${statusHtml}</td>
+            <td class="py-3 px-6 text-center">
+              ${!isPaid 
+                ? `<button onclick="collectFee(${index})" class="bg-blue-600 text-white text-xs px-4 py-2 rounded-lg hover:bg-blue-700 transition shadow-sm font-bold"><i class="fas fa-hand-holding-usd"></i> Thu tiền</button>` 
+                : `<button onclick="printInvoice(${index})" class="text-gray-700 text-xs px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-100 transition font-bold bg-white"><i class="fas fa-print"></i> In HĐ</button>`}
+            </td>
+          </tr>
+        `;
+      });
+
+      document.getElementById('totalRevenue').textContent = totalRev.toLocaleString('vi-VN') + 'đ';
+      document.getElementById('pendingCount').textContent = pendingCount;
+    }
+
+    function collectFee(index) {
+      let amount = prompt(`Nhập số tiền thu của bệnh nhân ${feesData[index].patient} (Ví dụ: 300000):`);
+      if (amount && !isNaN(amount) && amount.trim() !== '') {
+        feesData[index].total = amount;
+        feesData[index].status = "Đã thanh toán";
+        renderFees();
+      } else if(amount !== null) {
+        alert("Vui lòng nhập một số tiền hợp lệ!");
+      }
+    }
+
+    function printInvoice(index) {
+      const fee = feesData[index];
+      
+      document.getElementById('printPatient').textContent = fee.patient;
+      document.getElementById('printDate').textContent = new Date().toLocaleDateString('vi-VN');
+      document.getElementById('printDetails').textContent = fee.details;
+      document.getElementById('printTotal').textContent = Number(fee.total).toLocaleString('vi-VN') + 'đ';
+
+      document.getElementById('printArea').classList.remove('hidden');
+      window.print();
+      document.getElementById('printArea').classList.add('hidden');
+    }
+
+    // Modal Helpers
+    function hideModal(id) { document.getElementById(id).classList.add('hidden'); }
+    function showModal(id) { 
+      if(id === 'staffForm') {
+        editingId = null;
+        document.getElementById('staffFormTitle').textContent = "Thêm nhân sự mới";
+        document.getElementById('staffName').value = '';
+        document.getElementById('staffRole').value = 'Bác sĩ';
+        document.getElementById('staffDepartment').value = '';
+      }
+      document.getElementById(id).classList.remove('hidden'); 
+    }
+
+    // ==========================================
+    // KHỞI CHẠY MẶC ĐỊNH KHI VỪA VÀO TRANG
+    // ==========================================
+    window.onload = () => {
+      switchTab('staff'); 
+    };
   </script>
 </body>
 </html>
